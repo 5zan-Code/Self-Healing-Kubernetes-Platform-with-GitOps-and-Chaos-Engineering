@@ -1,0 +1,41 @@
+# AWS Configuration
+aws_account_id = ""  # Optional, leave empty to use default
+region         = "us-east-1"
+
+# Cluster Configuration
+cluster_name = "self-healing-k8s-cluster"
+environment  = "dev"
+
+# Network Configuration
+vpc_cidr             = "10.0.0.0/16"
+private_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
+public_subnet_cidrs  = ["10.0.101.0/24", "10.0.102.0/24", "10.0.103.0/24"]
+availability_zones   = ["us-east-1a", "us-east-1b", "us-east-1c"]
+
+# Node Group Configuration
+node_pool_name     = "default-pool"
+instance_types     = ["t3.large", "t3.xlarge"]
+min_node_count     = 3
+max_node_count     = 15
+initial_node_count = 6
+disk_size_gb       = 100
+
+# Feature Flags
+enable_irsa               = true
+enable_cluster_encryption = true
+enable_public_access      = true
+
+# Kubernetes Version
+cluster_version = "1.28"
+
+# Security - Cluster API Access
+# Replace with your IP/CIDR for production
+cluster_endpoint_public_access_cidrs = ["0.0.0.0/0"]
+
+# Tags
+tags = {
+  ManagedBy   = "terraform"
+  Purpose     = "self-healing-k8s"
+  Team        = "devops"
+  Environment = "dev"
+}

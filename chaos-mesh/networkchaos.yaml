@@ -1,0 +1,98 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: nginx-network-delay
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    type: network
+    enabled: "false"  # Disabled by default
+spec:
+  # Action: delay, loss, duplicate, corrupt, partition, bandwidth
+  action: delay
+  
+  mode: fixed-percent
+  value: "25"
+  
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  # Network delay configuration
+  delay:
+    latency: "100ms"
+    correlation: "50"
+    jitter: "50ms"
+  
+  # Direction: to, from, both
+  direction: both
+  
+  duration: "3m"
+  
+  scheduler:
+    cron: "*/15 * * * *"  # Every 15 minutes
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: nginx-network-loss
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    type: network
+    enabled: "false"  # Disabled by default
+spec:
+  action: loss
+  mode: fixed-percent
+  value: "10"
+  
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  # Packet loss configuration
+  loss:
+    loss: "15"         # 15% packet loss
+    correlation: "25"
+  
+  direction: both
+  duration: "2m"
+  
+  scheduler:
+    cron: "*/20 * * * *"  # Every 20 minutes
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: nginx-network-partition
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    type: network
+    severity: high
+    enabled: "false"  # Disabled by default - very disruptive
+spec:
+  action: partition
+  mode: fixed
+  value: "1"
+  
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  direction: both
+  duration: "1m"
+  
+  scheduler:
+    cron: "0 */2 * * *"  # Every 2 hours

@@ -1,0 +1,96 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: nginx-cpu-stress
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    type: stress
+    enabled: "false"  # Disabled by default
+spec:
+  mode: fixed-percent
+  value: "20"
+  
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  # Stress configuration
+  stressors:
+    cpu:
+      workers: 2        # Number of CPU workers
+      load: 80          # CPU load percentage per worker
+  
+  duration: "2m"
+  
+  scheduler:
+    cron: "*/15 * * * *"  # Every 15 minutes
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: nginx-memory-stress
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    type: stress
+    enabled: "false"  # Disabled by default
+spec:
+  mode: fixed-percent
+  value: "15"
+  
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  stressors:
+    memory:
+      workers: 1        # Number of memory workers
+      size: "128MB"     # Amount of memory to allocate
+  
+  duration: "1m"
+  
+  scheduler:
+    cron: "*/20 * * * *"  # Every 20 minutes
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: nginx-combined-stress
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    type: stress
+    severity: high
+    enabled: "false"  # Disabled by default
+spec:
+  mode: fixed
+  value: "1"
+  
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  stressors:
+    cpu:
+      workers: 1
+      load: 50
+    memory:
+      workers: 1
+      size: "64MB"
+  
+  duration: "90s"
+  
+  scheduler:
+    cron: "*/30 * * * *"  # Every 30 minutes

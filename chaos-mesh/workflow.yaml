@@ -1,0 +1,146 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Workflow
+metadata:
+  name: nginx-chaos-workflow
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+spec:
+  entry: chaos-sequence
+  
+  templates:
+    - name: chaos-sequence
+      templateType: Serial
+      deadline: 30m
+      children:
+        - pod-kill-phase
+        - wait-recovery
+        - network-delay-phase
+        - wait-recovery-2
+        - stress-phase
+    
+    - name: pod-kill-phase
+      templateType: PodChaos
+      deadline: 2m
+      podChaos:
+        action: pod-kill
+        mode: fixed-percent
+        value: "30"
+        selector:
+          namespaces:
+            - applications
+          labelSelectors:
+            "app.kubernetes.io/name": "nginx-app"
+        gracePeriod: 0
+    
+    - name: network-delay-phase
+      templateType: NetworkChaos
+      deadline: 3m
+      networkChaos:
+        action: delay
+        mode: fixed-percent
+        value: "25"
+        selector:
+          namespaces:
+            - applications
+          labelSelectors:
+            "app.kubernetes.io/name": "nginx-app"
+        delay:
+          latency: "200ms"
+          jitter: "100ms"
+        direction: both
+        duration: "2m"
+    
+    - name: stress-phase
+      templateType: StressChaos
+      deadline: 3m
+      stressChaos:
+        mode: fixed-percent
+        value: "20"
+        selector:
+          namespaces:
+            - applications
+          labelSelectors:
+            "app.kubernetes.io/name": "nginx-app"
+        stressors:
+          cpu:
+            workers: 1
+            load: 70
+        duration: "2m"
+    
+    - name: wait-recovery
+      templateType: Suspend
+      deadline: 3m
+      suspend:
+        duration: "2m"
+    
+    - name: wait-recovery-2
+      templateType: Suspend
+      deadline: 3m
+      suspend:
+        duration: "2m"
+
+---
+# Schedule to run the workflow
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: nginx-workflow-schedule
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    enabled: "false"  # Disabled by default
+spec:
+  schedule: "0 */6 * * *"  # Every 6 hours
+  historyLimit: 5
+  concurrencyPolicy: Forbid
+  type: Workflow
+  workflowSpec:
+    entry: chaos-sequence
+    templates:
+      - name: chaos-sequence
+        templateType: Serial
+        deadline: 30m
+        children:
+          - pod-kill-phase
+          - wait-recovery
+          - stress-phase
+      
+      - name: pod-kill-phase
+        templateType: PodChaos
+        deadline: 2m
+        podChaos:
+          action: pod-kill
+          mode: fixed-percent
+          value: "30"
+          selector:
+            namespaces:
+              - applications
+            labelSelectors:
+              "app.kubernetes.io/name": "nginx-app"
+          gracePeriod: 0
+      
+      - name: stress-phase
+        templateType: StressChaos
+        deadline: 3m
+        stressChaos:
+          mode: fixed-percent
+          value: "15"
+          selector:
+            namespaces:
+              - applications
+            labelSelectors:
+              "app.kubernetes.io/name": "nginx-app"
+          stressors:
+            cpu:
+              workers: 1
+              load: 60
+          duration: "2m"
+      
+      - name: wait-recovery
+        templateType: Suspend
+        deadline: 3m
+        suspend:
+          duration: "2m"

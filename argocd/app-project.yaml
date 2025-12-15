@@ -1,0 +1,78 @@
+# ArgoCD Project for organizing applications
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: self-healing-platform
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Self-healing Kubernetes platform with chaos engineering
+  
+  # Source repositories that applications may sync from
+  sourceRepos:
+    - 'https://github.com/your-org/self-healing-k8s-platform.git'
+    - 'https://github.com/your-org/*'  # Allow all repos from your org
+    - '*'  # Allow any source (for public Helm charts)
+  
+  # Destinations where applications may be deployed
+  destinations:
+    - namespace: 'applications'
+      server: https://kubernetes.default.svc
+    - namespace: 'chaos-mesh'
+      server: https://kubernetes.default.svc
+    - namespace: 'monitoring'
+      server: https://kubernetes.default.svc
+    - namespace: '*'
+      server: https://kubernetes.default.svc
+  
+  # Cluster resource whitelist (resources allowed at cluster scope)
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: 'rbac.authorization.k8s.io'
+      kind: ClusterRole
+    - group: 'rbac.authorization.k8s.io'
+      kind: ClusterRoleBinding
+    - group: 'apiextensions.k8s.io'
+      kind: CustomResourceDefinition
+    - group: 'admissionregistration.k8s.io'
+      kind: MutatingWebhookConfiguration
+    - group: 'admissionregistration.k8s.io'
+      kind: ValidatingWebhookConfiguration
+  
+  # Namespace resource whitelist (resources allowed in namespaces)
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  
+  # Roles for RBAC
+  roles:
+    - name: read-only
+      description: Read-only access to applications
+      policies:
+        - p, proj:self-healing-platform:read-only, applications, get, self-healing-platform/*, allow
+      groups:
+        - readonly-group
+    
+    - name: admin
+      description: Full access to applications
+      policies:
+        - p, proj:self-healing-platform:admin, applications, *, self-healing-platform/*, allow
+      groups:
+        - admin-group
+  
+  # Sync windows for controlling deployment times
+  syncWindows:
+    - kind: allow
+      schedule: '0 9-17 * * 1-5'  # Allow syncs Mon-Fri 9am-5pm
+      duration: 8h
+      applications:
+        - '*'
+      manualSync: true
+    - kind: deny
+      schedule: '0 0-6 * * *'     # Deny automated syncs midnight-6am
+      duration: 6h
+      applications:
+        - '*'
+      manualSync: false

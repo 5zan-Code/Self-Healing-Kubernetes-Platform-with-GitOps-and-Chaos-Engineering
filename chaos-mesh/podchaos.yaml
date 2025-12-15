@@ -1,0 +1,122 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: nginx-pod-kill
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    severity: medium
+spec:
+  # Action to perform on pods
+  action: pod-kill
+  
+  # Execution mode: one, all, fixed, fixed-percent, random-max-percent
+  mode: fixed-percent
+  
+  # Kill 30% of matching pods
+  value: "30"
+  
+  # Target selector
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  
+  # Schedule - runs every 5 minutes
+  scheduler:
+    cron: "*/5 * * * *"  # Every 5 minutes
+  
+  # Duration of chaos (how long to wait after killing before next iteration)
+  # Not applicable for pod-kill as it's instantaneous, but good for scheduling
+  duration: "30s"
+  
+  # Grace period for pod termination (0 for immediate kill)
+  gracePeriod: 0
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: nginx-chaos-schedule
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+spec:
+  # Schedule definition
+  schedule: "*/5 * * * *"  # Every 5 minutes
+  
+  # History limit for chaos experiments
+  historyLimit: 10
+  
+  # Concurrency policy: Allow, Forbid, or Replace
+  concurrencyPolicy: Forbid
+  
+  # Type of chaos to inject
+  type: PodChaos
+  
+  # PodChaos specification
+  podChaos:
+    action: pod-kill
+    mode: fixed-percent
+    value: "30"
+    selector:
+      namespaces:
+        - applications
+      labelSelectors:
+        "app.kubernetes.io/name": "nginx-app"
+    gracePeriod: 0
+    duration: "15s"
+
+---
+# Additional aggressive chaos for testing self-healing
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: nginx-pod-failure-aggressive
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    severity: high
+    enabled: "false"  # Disabled by default, remove label to enable
+spec:
+  action: pod-failure
+  mode: fixed-percent
+  value: "20"
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  duration: "2m"
+  scheduler:
+    cron: "*/10 * * * *"  # Every 10 minutes
+
+---
+# Container kill chaos (alternative to pod kill)
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: nginx-container-kill
+  namespace: chaos-mesh
+  labels:
+    app: chaos-engineering
+    target: nginx-app
+    severity: low
+    enabled: "false"  # Disabled by default
+spec:
+  action: container-kill
+  mode: fixed-percent
+  value: "10"
+  selector:
+    namespaces:
+      - applications
+    labelSelectors:
+      "app.kubernetes.io/name": "nginx-app"
+  containerNames:
+    - nginx
+  scheduler:
+    cron: "*/7 * * * *"  # Every 7 minutes

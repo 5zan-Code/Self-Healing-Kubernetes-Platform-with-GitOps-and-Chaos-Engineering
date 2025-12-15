@@ -1,0 +1,133 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nginx-app
+  namespace: argocd
+  # Finalizer to ensure proper cleanup
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app: nginx-app
+    environment: production
+    team: devops
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: .
+spec:
+  # The project the application belongs to
+  project: default
+
+  # Source of the application manifests
+  source:
+    # Git repository URL - Replace with your actual GitHub repo
+    repoURL: https://github.com/your-org/self-healing-k8s-platform.git
+    
+    # Target revision (branch/tag/commit)
+    targetRevision: main
+    
+    # Path to the helm chart in the repository
+    path: helm/nginx-app
+    
+    # Helm specific configuration
+    helm:
+      # Release name override
+      releaseName: nginx-app
+      
+      # Values files to use (in order of precedence)
+      valueFiles:
+        - values.yaml
+      
+      # Override specific values
+      values: |
+        replicaCount: 5
+        
+        image:
+          repository: nginx
+          tag: "1.25.3"
+        
+        resources:
+          limits:
+            cpu: 200m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        
+        autoscaling:
+          enabled: true
+          minReplicas: 3
+          maxReplicas: 10
+        
+        podDisruptionBudget:
+          enabled: true
+          minAvailable: 2
+        
+        metrics:
+          enabled: true
+      
+      # Helm parameters (alternative to values)
+      # parameters:
+      #   - name: replicaCount
+      #     value: "5"
+      
+      # Skip CRDs if they're already installed
+      skipCrds: false
+      
+  # Destination cluster and namespace
+  destination:
+    # Target cluster (in-cluster uses the same cluster as ArgoCD)
+    server: https://kubernetes.default.svc
+    
+    # Target namespace
+    namespace: applications
+  
+  # Sync policy
+  syncPolicy:
+    # Automated sync configuration
+    automated:
+      # Automatically sync when git changes are detected
+      prune: true
+      
+      # Automatically sync when cluster state differs from git
+      selfHeal: true
+      
+      # Allow empty resources to be created
+      allowEmpty: false
+    
+    # Sync options
+    syncOptions:
+      - CreateNamespace=true      # Create namespace if it doesn't exist
+      - PrunePropagationPolicy=foreground  # Wait for resources to be deleted
+      - PruneLast=true            # Prune resources as last step
+      - RespectIgnoreDifferences=true
+      - ApplyOutOfSyncOnly=true   # Only sync out-of-sync resources
+    
+    # Retry configuration for failed syncs
+    retry:
+      limit: 5                    # Maximum number of retry attempts
+      backoff:
+        duration: 5s              # Initial wait duration
+        factor: 2                 # Multiplication factor for duration
+        maxDuration: 3m           # Maximum wait duration
+  
+  # Ignore certain differences between live and desired state
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas          # Ignore replica differences (HPA manages this)
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+      jsonPointers:
+        - /status                 # Ignore HPA status changes
+  
+  # Health assessment configuration
+  revisionHistoryLimit: 10        # Number of sync results to keep
+  
+  # Additional info
+  info:
+    - name: Description
+      value: Self-healing Nginx application with chaos engineering
+    - name: Repository
+      value: https://github.com/your-org/self-healing-k8s-platform
+    - name: Maintainer
+      value: devops@example.com
